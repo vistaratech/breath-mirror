@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Breath Mirror — Ambient Mindfulness & Creative Sensory Studio</title>
+  <meta name="description" content="An interactive breath-controlled fog mirror, mindfulness breathing studio, memory gallery, and ambient journal.">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="manifest" href="manifest.json">
+  <style>
+    .hero {
+      position: relative;
+      text-align: center;
+      padding: 5rem 1rem 4rem 1rem;
+      border-radius: 24px;
+      overflow: hidden;
+      margin-bottom: 3rem;
+      border: 1px solid var(--glass-border);
+      background: radial-gradient(circle at 50% 30%, rgba(30, 41, 59, 0.55) 0%, rgba(5, 7, 10, 0.85) 100%);
+      backdrop-filter: var(--glass-blur);
+    }
+
+    #heroCanvas {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 0;
+      opacity: 0.65;
+    }
+
+    .hero-content {
+      position: relative;
+      z-index: 1;
+      max-width: 760px;
+      margin: 0 auto;
+    }
+
+    .hero-badge {
+      display: inline-block;
+      padding: 6px 16px;
+      border-radius: 20px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      font-size: 0.78rem;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      margin-bottom: 1.5rem;
+      color: var(--text-muted);
+    }
+
+    .hero-title {
+      font-family: var(--font-serif);
+      font-size: 3.6rem;
+      font-weight: 400;
+      letter-spacing: 0.1em;
+      line-height: 1.15;
+      margin-bottom: 1.2rem;
+      background: linear-gradient(180deg, #ffffff 0%, rgba(255, 255, 255, 0.65) 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .hero-desc {
+      font-size: 1.15rem;
+      color: var(--text-muted);
+      font-family: var(--font-serif);
+      margin-bottom: 2.5rem;
+      line-height: 1.7;
+    }
+
+    .hero-cta {
+      display: flex;
+      justify-content: center;
+      gap: 1.2rem;
+      flex-wrap: wrap;
+    }
+
+    .feature-card {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      height: 100%;
+      text-decoration: none;
+      color: inherit;
+    }
+
+    .feature-icon {
+      font-size: 1.8rem;
+      margin-bottom: 1rem;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 48px;
+      height: 48px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid var(--glass-border);
+      color: var(--text-main);
+    }
+
+    .feature-title {
+      font-family: var(--font-serif);
+      font-size: 1.3rem;
+      letter-spacing: 0.08em;
+      margin-bottom: 0.5rem;
+    }
+
+    .feature-desc {
+      font-size: 0.88rem;
+      color: var(--text-muted);
+      line-height: 1.6;
+      margin-bottom: 1.5rem;
+    }
+
+    .stats-bar {
+      display: flex;
+      justify-content: space-around;
+      padding: 2rem;
+      margin-top: 3rem;
+      text-align: center;
+    }
+
+    .stat-number {
+      font-family: var(--font-serif);
+      font-size: 2.2rem;
+      color: var(--text-main);
+    }
+
+    .stat-label {
+      font-size: 0.78rem;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      margin-top: 4px;
+    }
+  </style>
+</head>
+<body>
+
+<div class="page-container animate-fade-in">
+  
+  <!-- Hero Section -->
+  <section class="hero">
+    <canvas id="heroCanvas"></canvas>
+    <div class="hero-content">
+      <span class="hero-badge">Sensory Mindfulness & ASMR Sanctuary</span>
+      <h1 class="hero-title">Breath Mirror</h1>
+      <p class="hero-desc">
+        Step into an ambient sanctuary. Blow on your screen to steam up the virtual glass, 
+        wipe mist with realistic ASMR friction audio, practice sacred geometry breathing, 
+        and preserve ephemeral thoughts.
+      </p>
+      <div class="hero-cta">
+        <a href="breath-mirror.html" class="btn btn-primary" id="launchMirrorBtn">Launch Mirror Studio</a>
+        <a href="breathing.html" class="btn" id="launchBreatheBtn">Mindful Breathing</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- Multi-Page Suite Features -->
+  <div class="page-header" style="margin-bottom: 2rem;">
+    <h2 class="page-title" style="font-size: 1.8rem;">Explore The Sanctuary</h2>
+    <p class="page-subtitle">Designed for creative reflection, sensory calm, and daily stillness.</p>
+  </div>
+
+  <div class="grid-3">
+
+    <!-- Card 1: Mirror Studio -->
+    <a href="breath-mirror.html" class="glass-card feature-card">
+      <div>
+        <div class="feature-icon" id="fIcon1"></div>
+        <h3 class="feature-title">Breath Mirror Studio</h3>
+        <p class="feature-desc">
+          Live camera fog simulator with ASMR glass wipe friction sounds, realistic water droplet condensation physics, and finger/stamp stencils.
+        </p>
+      </div>
+      <div class="btn" style="width: 100%; text-align: center;">Open Studio →</div>
+    </a>
+
+    <!-- Card 2: Gallery -->
+    <a href="gallery.html" class="glass-card feature-card">
+      <div>
+        <div class="feature-icon" id="fIcon2"></div>
+        <h3 class="feature-title">Memory Vault & Collage</h3>
+        <p class="feature-desc">
+          Frosted polaroid gallery with 90s vintage date stamps, 4-photo collage maker studio, and ambient Zen fullscreen slideshow.
+        </p>
+      </div>
+      <div class="btn" style="width: 100%; text-align: center;">View Gallery →</div>
+    </a>
+
+    <!-- Card 3: Guided Breathing -->
+    <a href="breathing.html" class="glass-card feature-card">
+      <div>
+        <div class="feature-icon" id="fIcon3"></div>
+        <h3 class="feature-title">Breathing Studio</h3>
+        <p class="feature-desc">
+          Sacred geometry mandala visualizer, custom rhythm creator (Inhale/Hold/Exhale), and harmonic 432Hz Tibetan singing bowl soundscapes.
+        </p>
+      </div>
+      <div class="btn" style="width: 100%; text-align: center;">Start Breathing →</div>
+    </a>
+
+    <!-- Card 4: Mood Journal -->
+    <a href="journal.html" class="glass-card feature-card">
+      <div>
+        <div class="feature-icon" id="fIcon4"></div>
+        <h3 class="feature-title">Messages on Glass</h3>
+        <p class="feature-desc">
+          Write daily reflections that render in real-time onto steamed mirror panes. Download 1-click frosted quote cards for social media.
+        </p>
+      </div>
+      <div class="btn" style="width: 100%; text-align: center;">Open Journal →</div>
+    </a>
+
+    <!-- Card 5: Customization Settings -->
+    <a href="settings.html" class="glass-card feature-card">
+      <div>
+        <div class="feature-icon" id="fIcon5"></div>
+        <h3 class="feature-title">Customization & Calibrate</h3>
+        <p class="feature-desc">
+          Adjust microphone threshold, fog accumulation speed, visual themes (Frost, Dusk, Aurora), and sound preferences.
+        </p>
+      </div>
+      <div class="btn" style="width: 100%; text-align: center;">Configure →</div>
+    </a>
+
+    <!-- Card 6: Ambient Soundscape -->
+    <div class="glass-card feature-card" id="soundCard" style="cursor: pointer;">
+      <div>
+        <div class="feature-icon" id="fIcon6"></div>
+        <h3 class="feature-title">Multi-Track Zen Soundscape</h3>
+        <p class="feature-desc">
+          Procedural Rain, Ocean Waves, Tibetan Bowls, Cozy Fireplace, and Wind Whisper synthesized directly in your browser.
+        </p>
+      </div>
+      <button class="btn" id="toggleRainBtn" style="width: 100%;">Play Zen Soundscape</button>
+    </div>
+
+  </div>
+
+  <!-- Stats & Mindfulness Bar -->
+  <div class="glass-card stats-bar">
+    <div>
+      <div class="stat-number" id="statPhotos">0</div>
+      <div class="stat-label">Captured Memories</div>
+    </div>
+    <div>
+      <div class="stat-number" id="statJournals">0</div>
+      <div class="stat-label">Journal Reflections</div>
+    </div>
+    <div>
+      <div class="stat-number" id="statStreak">1 Day</div>
+      <div class="stat-label">Mindfulness Streak</div>
+    </div>
+  </div>
+
+  <footer class="footer">
+    <p>Breath Mirror — Crafted with care for ambient digital mindfulness.</p>
+  </footer>
+
+</div>
+
+<script src="js/shared.js"></script>
+<script>
+  // Populate Icons
+  document.getElementById('launchMirrorBtn').insertAdjacentHTML('afterbegin', Icon('mirror') + ' ');
+  document.getElementById('launchBreatheBtn').insertAdjacentHTML('afterbegin', Icon('breathe') + ' ');
+
+  document.getElementById('fIcon1').innerHTML = Icon('wind', 'icon-lg');
+  document.getElementById('fIcon2').innerHTML = Icon('gallery', 'icon-lg');
+  document.getElementById('fIcon3').innerHTML = Icon('breathe', 'icon-lg');
+  document.getElementById('fIcon4').innerHTML = Icon('journal', 'icon-lg');
+  document.getElementById('fIcon5').innerHTML = Icon('settings', 'icon-lg');
+  document.getElementById('fIcon6').innerHTML = Icon('music', 'icon-lg');
+
+  // Particle Fog Animation for Hero Section
+  const canvas = document.getElementById('heroCanvas');
+  const ctx = canvas.getContext('2d');
+  let particles = [];
+
+  function resizeCanvas() {
+    canvas.width = canvas.offsetWidth;
+    canvas.height = canvas.offsetHeight;
+  }
+  window.addEventListener('resize', resizeCanvas);
+  resizeCanvas();
+
+  for(let i=0; i<32; i++) {
+    particles.push({
+      x: Math.random() * canvas.width,
+      y: Math.random() * canvas.height,
+      radius: 40 + Math.random() * 90,
+      alpha: 0.12 + Math.random() * 0.28,
+      vx: (Math.random() - 0.5) * 0.4,
+      vy: (Math.random() - 0.5) * 0.4
+    });
+  }
+
+  function animateHero() {
+    requestAnimationFrame(animateHero);
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    particles.forEach(p => {
+      p.x += p.vx; p.y += p.vy;
+      if (p.x < -100) p.x = canvas.width + 100;
+      if (p.x > canvas.width + 100) p.x = -100;
+      if (p.y < -100) p.y = canvas.height + 100;
+      if (p.y > canvas.height + 100) p.y = -100;
+
+      const grad = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.radius);
+      grad.addColorStop(0, `rgba(210, 225, 235, ${p.alpha})`);
+      grad.addColorStop(1, 'rgba(210, 225, 235, 0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+      ctx.fill();
+    });
+  }
+  animateHero();
+
+  // Stats Loader
+  document.getElementById('statPhotos').textContent = PhotoVault.getAll().length;
+  document.getElementById('statJournals').textContent = JournalVault.getAll().length;
+  const streakData = StreakVault.getData();
+  document.getElementById('statStreak').textContent = `${streakData.streak} Day${streakData.streak > 1 ? 's' : ''}`;
+
+  // Soundscape card toggle
+  let isPlayingAudio = false;
+  const soundBtn = document.getElementById('toggleRainBtn');
+  soundBtn.innerHTML = Icon('play') + ' Play Tibetan Bowls';
+
+  document.getElementById('soundCard').addEventListener('click', () => {
+    if (!isPlayingAudio) {
+      ambientSynth.startSoundscape('bowl');
+      soundBtn.innerHTML = Icon('stop') + ' Pause Tibetan Bowls';
+      showToast(Icon('music') + ' Playing 432Hz Tibetan Singing Bowls');
+      isPlayingAudio = true;
+    } else {
+      ambientSynth.stopAmbient();
+      soundBtn.innerHTML = Icon('play') + ' Play Tibetan Bowls';
+      isPlayingAudio = false;
+    }
+  });
+</script>
+</body>
+</html>

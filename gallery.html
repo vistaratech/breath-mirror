@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Memory Vault — Breath Mirror Gallery</title>
+  <meta name="description" content="Polaroid memory vault, retro date stamps, collage studio, and zen ambient slideshow.">
+  <link rel="stylesheet" href="css/style.css">
+  <style>
+    .gallery-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 2rem;
+    }
+
+    .polaroid-card {
+      background: rgba(255, 255, 255, 0.05);
+      backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      border-radius: 14px;
+      padding: 14px 14px 18px 14px;
+      transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .polaroid-card:hover {
+      transform: translateY(-6px) scale(1.02);
+      border-color: rgba(255, 255, 255, 0.4);
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.8), 0 0 20px var(--accent-glow);
+    }
+
+    .polaroid-img-wrap {
+      width: 100%;
+      height: 220px;
+      border-radius: 8px;
+      overflow: hidden;
+      margin-bottom: 12px;
+      background: #000;
+      position: relative;
+      cursor: pointer;
+    }
+
+    .polaroid-img-wrap img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transition: transform 0.4s ease;
+    }
+
+    .polaroid-card:hover .polaroid-img-wrap img {
+      transform: scale(1.06);
+    }
+
+    .polaroid-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 8px;
+    }
+
+    .polaroid-caption {
+      font-family: var(--font-serif);
+      font-size: 0.95rem;
+      color: var(--text-main);
+    }
+
+    .polaroid-date {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+    }
+
+    .polaroid-actions {
+      display: flex;
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    .polaroid-actions .btn {
+      flex: 1;
+      padding: 6px 12px;
+      font-size: 0.72rem;
+    }
+
+    .select-checkbox {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      z-index: 10;
+      width: 20px;
+      height: 20px;
+      accent-color: #38bdf8;
+      cursor: pointer;
+    }
+
+    /* Lightbox Modal */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 2000;
+      background: rgba(0, 0, 0, 0.88);
+      backdrop-filter: blur(20px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.3s ease;
+      padding: 2rem;
+    }
+
+    .modal-overlay.active {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .modal-content {
+      max-width: 820px;
+      width: 100%;
+      background: var(--glass-bg);
+      border: 1px solid var(--glass-border);
+      border-radius: 20px;
+      padding: 1.5rem;
+      position: relative;
+      box-shadow: 0 25px 60px rgba(0, 0, 0, 0.9);
+    }
+
+    .modal-img {
+      width: 100%;
+      max-height: 68vh;
+      object-fit: contain;
+      border-radius: 12px;
+      margin-bottom: 1rem;
+    }
+
+    /* Fullscreen Zen Slideshow */
+    #slideshowOverlay {
+      position: fixed;
+      inset: 0;
+      z-index: 3000;
+      background: #000;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.6s ease;
+    }
+    #slideshowOverlay.active { opacity: 1; pointer-events: auto; }
+    #slideshowImg {
+      max-width: 90vw;
+      max-height: 85vh;
+      object-fit: contain;
+      border-radius: 16px;
+      box-shadow: 0 0 50px rgba(255,255,255,0.15);
+      transition: opacity 0.8s ease-in-out, transform 4s ease-out;
+    }
+
+    /* Collage Builder Canvas */
+    #collageCanvas {
+      max-width: 100%;
+      max-height: 60vh;
+      border-radius: 12px;
+      display: block;
+      margin: 0 auto 1.5rem auto;
+      border: 1px solid rgba(255,255,255,0.2);
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 5rem 2rem;
+      color: var(--text-muted);
+      font-family: var(--font-serif);
+    }
+  </style>
+</head>
+<body>
+
+<div class="page-container animate-fade-in">
+  
+  <div class="page-header">
+    <h1 class="page-title">Memory Vault</h1>
+    <p class="page-subtitle">Your collection of breath mirror reflections, retro polaroids & ambient memories</p>
+  </div>
+
+  <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem; flex-wrap: wrap; gap: 1rem;">
+    <div style="font-family: var(--font-serif); font-size: 0.95rem; color: var(--text-muted);">
+      Total Memories: <span id="photoCount" style="color: #fff; font-weight: bold;">0</span>
+    </div>
+    
+    <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+      <button class="btn btn-sm" id="btnSlideshow"></button>
+      <button class="btn btn-sm" id="btnCollage"></button>
+      <a href="breath-mirror.html" class="btn btn-primary btn-sm" id="btnCaptureNew"></a>
+      <button class="btn btn-danger btn-sm" id="clearVaultBtn"></button>
+    </div>
+  </div>
+
+  <!-- Gallery Grid -->
+  <div class="gallery-grid" id="galleryGrid"></div>
+
+  <!-- Lightbox Modal -->
+  <div class="modal-overlay" id="lightboxModal">
+    <div class="modal-content">
+      <img src="" id="modalImg" class="modal-img" alt="Enlarged breath memory">
+      <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+        <div>
+          <h3 id="modalTitle" style="font-family: var(--font-serif);">Breath Memory</h3>
+          <p id="modalDate" style="font-size: 0.8rem; color: var(--text-muted);"></p>
+        </div>
+        <div style="display: flex; gap: 10px;">
+          <a href="#" id="modalDownloadBtn" class="btn btn-primary btn-sm" download>Download PNG</a>
+          <button class="btn btn-sm" id="closeModalBtn">Close</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Collage Studio Modal -->
+  <div class="modal-overlay" id="collageModal">
+    <div class="modal-content" style="max-width: 700px; text-align: center;">
+      <h2 style="font-family: var(--font-serif); margin-bottom: 0.5rem;">Polaroid Collage Studio</h2>
+      <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 1.2rem;">Generated from your recent misty mirror memories</p>
+      <canvas id="collageCanvas" width="900" height="900"></canvas>
+      <div style="display: flex; justify-content: center; gap: 10px;">
+        <button class="btn btn-primary" id="downloadCollageBtn">Download Collage PNG</button>
+        <button class="btn" id="closeCollageBtn">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Fullscreen Zen Slideshow -->
+  <div id="slideshowOverlay">
+    <button class="btn" id="closeSlideshowBtn" style="position: absolute; top: 20px; right: 20px; z-index: 10;">${Icon('close')} Exit Slideshow</button>
+    <img src="" id="slideshowImg" alt="Slideshow Memory">
+    <div style="position: absolute; bottom: 30px; color: rgba(255,255,255,0.7); font-family: var(--font-serif); letter-spacing: 0.1em;" id="slideshowCaption"></div>
+  </div>
+
+  <footer class="footer">
+    <p>Breath Mirror — Memory Vault</p>
+  </footer>
+
+</div>
+
+<script src="js/shared.js"></script>
+<script>
+  document.getElementById('btnCaptureNew').innerHTML = Icon('camera') + ' Capture New';
+  document.getElementById('btnSlideshow').innerHTML = Icon('slideshow') + ' Zen Slideshow';
+  document.getElementById('btnCollage').innerHTML = Icon('grid') + ' Collage Studio';
+  document.getElementById('clearVaultBtn').innerHTML = Icon('trash') + ' Clear All';
+  document.getElementById('modalDownloadBtn').innerHTML = Icon('download') + ' Download PNG';
+  document.getElementById('closeModalBtn').innerHTML = Icon('close') + ' Close';
+  document.getElementById('downloadCollageBtn').innerHTML = Icon('download') + ' Download Collage';
+  document.getElementById('closeCollageBtn').innerHTML = Icon('close') + ' Close';
+
+  const galleryGrid      = document.getElementById('galleryGrid');
+  const photoCountEl     = document.getElementById('photoCount');
+  const modal            = document.getElementById('lightboxModal');
+  const modalImg         = document.getElementById('modalImg');
+  const modalTitle       = document.getElementById('modalTitle');
+  const modalDate        = document.getElementById('modalDate');
+  const modalDownloadBtn = document.getElementById('modalDownloadBtn');
+  const collageModal     = document.getElementById('collageModal');
+  const collageCanvas    = document.getElementById('collageCanvas');
+  const cCtx             = collageCanvas.getContext('2d');
+
+  function renderGallery() {
+    const photos = PhotoVault.getAll();
+    photoCountEl.textContent = photos.length;
+
+    if (photos.length === 0) {
+      galleryGrid.innerHTML = `
+        <div class="empty-state glass-card" style="grid-column: 1 / -1;">
+          <div style="font-size: 3rem; margin-bottom: 1rem;">${Icon('cloud', 'icon-lg')}</div>
+          <h3 style="font-size: 1.4rem; margin-bottom: 0.5rem;">No Memories Saved Yet</h3>
+          <p style="margin-bottom: 2rem;">Go to the Mirror Studio, blow on your screen, draw with your finger, and capture a photo.</p>
+          <a href="breath-mirror.html" class="btn btn-primary">${Icon('camera')} Open Mirror Studio</a>
+        </div>
+      `;
+      return;
+    }
+
+    galleryGrid.innerHTML = photos.map(p => `
+      <div class="polaroid-card" data-id="${p.id}">
+        <div class="polaroid-img-wrap" onclick="openLightbox('${p.url}', '${p.caption}', '${p.date}')">
+          <img src="${p.url}" alt="${p.caption}">
+        </div>
+        <div class="polaroid-meta">
+          <div class="polaroid-caption">${p.caption}</div>
+          <div class="polaroid-date">${p.retroStamp || p.date}</div>
+        </div>
+        <div class="polaroid-actions">
+          <a href="${p.url}" download="${p.id}.png" class="btn btn-primary btn-sm">${Icon('download')} Save</a>
+          <button class="btn btn-danger btn-sm" onclick="deletePhoto('${p.id}')">${Icon('trash')}</button>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  window.openLightbox = function(url, caption, date) {
+    modalImg.src = url;
+    modalTitle.textContent = caption;
+    modalDate.textContent = date;
+    modalDownloadBtn.href = url;
+    modal.classList.add('active');
+  };
+
+  document.getElementById('closeModalBtn').addEventListener('click', () => {
+    modal.classList.remove('active');
+  });
+
+  modal.addEventListener('click', (e) => {
+    if (e.target === modal) modal.classList.remove('active');
+  });
+
+  window.deletePhoto = function(id) {
+    if (confirm('Delete this memory photo?')) {
+      PhotoVault.delete(id);
+      renderGallery();
+      showToast(Icon('trash') + ' Memory deleted');
+    }
+  };
+
+  document.getElementById('clearVaultBtn').addEventListener('click', () => {
+    if (confirm('Are you sure you want to delete all saved photos?')) {
+      PhotoVault.clearAll();
+      renderGallery();
+      showToast(Icon('trash') + ' Vault cleared');
+    }
+  });
+
+  // ── Collage Studio Generator ──────────────────────────────────────────
+  document.getElementById('btnCollage').addEventListener('click', () => {
+    const photos = PhotoVault.getAll();
+    if (photos.length < 2) {
+      showToast('Capture at least 2 memories to create a collage!');
+      return;
+    }
+
+    const W = collageCanvas.width, H = collageCanvas.height;
+    cCtx.fillStyle = '#060911';
+    cCtx.fillRect(0, 0, W, H);
+
+    // Decorative grid border
+    cCtx.strokeStyle = 'rgba(255, 255, 255, 0.15)';
+    cCtx.lineWidth = 2;
+    cCtx.strokeRect(20, 20, W - 40, H - 40);
+
+    const picks = photos.slice(0, 4);
+    const positions = [
+      { x: 40, y: 40, w: 390, h: 390 },
+      { x: 470, y: 40, w: 390, h: 390 },
+      { x: 40, y: 470, w: 390, h: 390 },
+      { x: 470, y: 470, w: 390, h: 390 }
+    ];
+
+    let loaded = 0;
+    picks.forEach((p, idx) => {
+      const img = new Image();
+      img.onload = () => {
+        const pos = positions[idx];
+        cCtx.drawImage(img, pos.x, pos.y, pos.w, pos.h);
+        
+        // Vintage orange date stamp on each quad
+        cCtx.font = '16px "Courier New", monospace';
+        cCtx.fillStyle = '#ea580c';
+        cCtx.fillText(p.retroStamp || `'26 08 15`, pos.x + pos.w - 110, pos.y + pos.h - 15);
+
+        loaded++;
+        if (loaded === picks.length) {
+          collageModal.classList.add('active');
+        }
+      };
+      img.src = p.url;
+    });
+  });
+
+  document.getElementById('downloadCollageBtn').addEventListener('click', () => {
+    const a = document.createElement('a');
+    a.href = collageCanvas.toDataURL('image/png');
+    a.download = `breath-mirror-collage-${Date.now()}.png`;
+    a.click();
+    ambientSynth.playChime(784, 1.2);
+    showToast(Icon('download') + ' Downloaded collage!');
+  });
+
+  document.getElementById('closeCollageBtn').addEventListener('click', () => {
+    collageModal.classList.remove('active');
+  });
+
+  // ── Zen Ambient Fullscreen Slideshow ──────────────────────────────────
+  const slideshowOverlay = document.getElementById('slideshowOverlay');
+  const slideshowImg     = document.getElementById('slideshowImg');
+  const slideshowCaption = document.getElementById('slideshowCaption');
+  let slideshowIdx = 0;
+  let slideshowTimer = null;
+
+  document.getElementById('btnSlideshow').addEventListener('click', () => {
+    const photos = PhotoVault.getAll();
+    if (photos.length === 0) {
+      showToast('No photos to play in slideshow');
+      return;
+    }
+    slideshowIdx = 0;
+    slideshowOverlay.classList.add('active');
+    ambientSynth.startSoundscape('rain');
+    playNextSlide();
+    slideshowTimer = setInterval(playNextSlide, 4500);
+  });
+
+  function playNextSlide() {
+    const photos = PhotoVault.getAll();
+    if (photos.length === 0) return;
+    const p = photos[slideshowIdx];
+    slideshowImg.style.opacity = '0';
+    slideshowImg.style.transform = 'scale(1.0)';
+    setTimeout(() => {
+      slideshowImg.src = p.url;
+      slideshowCaption.textContent = `${p.caption} · ${p.date}`;
+      slideshowImg.style.opacity = '1';
+      slideshowImg.style.transform = 'scale(1.04)';
+    }, 400);
+    slideshowIdx = (slideshowIdx + 1) % photos.length;
+  }
+
+  document.getElementById('closeSlideshowBtn').addEventListener('click', () => {
+    slideshowOverlay.classList.remove('active');
+    clearInterval(slideshowTimer);
+    ambientSynth.stopAmbient();
+  });
+
+  renderGallery();
+</script>
+</body>
+</html>

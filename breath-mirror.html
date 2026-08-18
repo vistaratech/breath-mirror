@@ -1,0 +1,819 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Breath Mirror Studio</title>
+<link rel="stylesheet" href="css/style.css">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; user-select: none; }
+  body { background: #000; overflow: hidden; width: 100vw; height: 100vh; cursor: default; }
+  #container { position: relative; width: 100vw; height: 100vh; touch-action: none; }
+  video { position: absolute; width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); opacity: 0; pointer-events: none; }
+  canvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+  #cameraCanvas { z-index: 1; }
+  #maskCanvas   { z-index: 0; display: none; }
+  #blurCanvas   { z-index: 2; }
+  #rainCanvas   { z-index: 3; pointer-events: none; opacity: 0; transition: opacity 0.5s ease; }
+  #rainCanvas.active { opacity: 1; }
+  #frameCanvas  { z-index: 4; pointer-events: none; }
+
+  #cursor {
+    position: fixed; width: 24px; height: 24px; border-radius: 50%;
+    border: 2px solid rgba(255,255,255,0.75); background: rgba(255,255,255,0.1);
+    pointer-events: none; z-index: 100; transform: translate(-50%, -50%);
+    opacity: 0; transition: opacity 0.15s, transform 0.1s;
+  }
+  #cursor.drawing {
+    background: rgba(255,255,255,0.95); border-color: #fff;
+    box-shadow: 0 0 20px rgba(255,255,255,0.9);
+    transform: translate(-50%, -50%) scale(1.3);
+  }
+
+  #breathRing {
+    position: fixed; bottom: 105px; left: 50%; transform: translateX(-50%);
+    width: 52px; height: 52px; border-radius: 50%;
+    border: 1.5px solid rgba(255,255,255,0.22); z-index: 50; pointer-events: none;
+    transition: border-color 0.1s, box-shadow 0.1s, transform 0.2s;
+    backdrop-filter: blur(4px);
+  }
+  #breathRing.active {
+    border-color: rgba(210,225,235,0.95);
+    box-shadow: 0 0 30px rgba(210,225,235,0.7);
+    transform: translateX(-50%) scale(1.25);
+  }
+
+  #status {
+    position: fixed; bottom: 165px; left: 50%; transform: translateX(-50%);
+    color: rgba(255,255,255,0.8); font-size: 11.5px; letter-spacing: 0.16em;
+    text-transform: uppercase; font-family: var(--font-serif);
+    pointer-events: none; white-space: nowrap; z-index: 50;
+    background: rgba(0,0,0,0.55); padding: 7px 18px; border-radius: 20px;
+    backdrop-filter: blur(12px); border: 1px solid rgba(255,255,255,0.15);
+    display: flex; align-items: center; gap: 8px;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.5);
+  }
+
+  #countdown {
+    position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
+    font-size: 150px; font-family: var(--font-serif);
+    color: rgba(255,255,255,0.95); text-shadow: 0 0 50px rgba(255,255,255,0.6);
+    pointer-events: none; z-index: 60; opacity: 0; transition: opacity 0.2s, transform 0.2s;
+  }
+  #countdown.show { opacity: 1; transform: translate(-50%, -50%) scale(1.1); }
+
+  /* Top Right Actions Bar */
+  #btnGroup {
+    position: fixed; top: 80px; right: 20px; z-index: 50;
+    display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end;
+  }
+  #btnGroup button {
+    background: rgba(10,15,25,0.65); border: 1px solid rgba(255,255,255,0.3);
+    color: rgba(255,255,255,0.9); padding: 8px 15px; font-size: 11px;
+    letter-spacing: 0.1em; text-transform: uppercase; cursor: pointer;
+    border-radius: 20px; font-family: var(--font-serif); transition: all 0.2s;
+    backdrop-filter: blur(10px); display: inline-flex; align-items: center; gap: 6px;
+  }
+  #btnGroup button:hover { background: rgba(255,255,255,0.22); border-color: rgba(255,255,255,0.7); transform: translateY(-1px); }
+
+  /* Left Brush & Tool Dock */
+  #brushDock {
+    position: fixed; top: 50%; left: 20px; transform: translateY(-50%);
+    z-index: 50; display: flex; flex-direction: column; gap: 10px;
+    background: rgba(10,15,25,0.6); backdrop-filter: blur(16px);
+    border: 1px solid rgba(255,255,255,0.15); padding: 10px; border-radius: 24px;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+  }
+  .brush-tool-btn {
+    width: 42px; height: 42px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.2);
+    background: rgba(255,255,255,0.06); color: rgba(255,255,255,0.75);
+    display: flex; align-items: center; justify-content: center; cursor: pointer;
+    transition: all 0.2s ease;
+  }
+  .brush-tool-btn:hover { background: rgba(255,255,255,0.2); color: #fff; transform: scale(1.08); }
+  .brush-tool-btn.active {
+    background: rgba(255,255,255,0.3); border-color: #fff; color: #fff;
+    box-shadow: 0 0 15px rgba(255,255,255,0.5); transform: scale(1.1);
+  }
+
+  /* Shutter Controller Center Bottom */
+  #shutterDock {
+    position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+    z-index: 52; display: flex; align-items: center; gap: 12px;
+  }
+  #shutterBtn {
+    width: 58px; height: 58px; border-radius: 50%;
+    background: radial-gradient(circle, rgba(255,255,255,0.95), rgba(200,220,240,0.8));
+    border: 3px solid rgba(255,255,255,0.6);
+    box-shadow: 0 0 25px rgba(255,255,255,0.5), inset 0 0 10px rgba(0,0,0,0.2);
+    cursor: pointer; display: flex; align-items: center; justify-content: center;
+    color: #111; transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  #shutterBtn:hover { transform: scale(1.1); box-shadow: 0 0 35px rgba(255,255,255,0.8); }
+  #shutterBtn:active { transform: scale(0.92); }
+
+  .timer-pill {
+    background: rgba(0,0,0,0.6); border: 1px solid rgba(255,255,255,0.2);
+    color: var(--text-muted); font-size: 11px; font-family: var(--font-serif);
+    padding: 6px 12px; border-radius: 16px; cursor: pointer; backdrop-filter: blur(8px);
+    transition: all 0.2s;
+  }
+  .timer-pill.active { color: #fff; border-color: rgba(255,255,255,0.6); background: rgba(255,255,255,0.18); }
+
+  #photoStrip {
+    position: fixed; bottom: 0; left: 0; width: 280px; height: 90px;
+    display: flex; align-items: center; gap: 10px; padding: 8px 15px;
+    z-index: 55; overflow-x: auto;
+    background: linear-gradient(to right, rgba(0,0,0,0.85), transparent);
+  }
+  #photoStrip::-webkit-scrollbar { display: none; }
+  .photo-thumb {
+    position: relative; flex-shrink: 0; height: 68px; border-radius: 6px;
+    overflow: hidden; cursor: pointer;
+    border: 1.5px solid rgba(255,255,255,0.25);
+    transition: border-color 0.15s, transform 0.15s;
+    animation: thumbIn 0.3s ease;
+  }
+  .photo-thumb:hover { border-color: rgba(255,255,255,0.85); transform: scale(1.06); }
+  .photo-thumb img { height: 100%; display: block; }
+  .save-btn {
+    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    background: rgba(0,0,0,0.68); color: white; font-size: 10px;
+    letter-spacing: 0.1em; font-family: var(--font-serif); text-transform: uppercase;
+    opacity: 0; transition: opacity 0.15s; gap: 4px;
+  }
+  .photo-thumb:hover .save-btn { opacity: 1; }
+  @keyframes thumbIn { from { opacity:0; transform:scale(0.8) translateY(10px); } to { opacity:1; transform:scale(1); } }
+
+  #flash { position: fixed; inset: 0; z-index: 200; background: white; opacity: 0; pointer-events: none; }
+
+  @media (max-width: 768px) {
+    #brushDock { top: auto; bottom: 100px; left: 50%; transform: translateX(-50%); flex-direction: row; }
+    #btnGroup { top: 72px; right: 10px; }
+    #status { bottom: 200px; font-size: 10px; }
+    #photoStrip { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<!-- Main Mirror Canvas Structure -->
+<div id="container">
+  <video id="video" autoplay playsinline muted></video>
+  <canvas id="cameraCanvas"></canvas>
+  <canvas id="maskCanvas"></canvas>
+  <canvas id="blurCanvas"></canvas>
+  <canvas id="rainCanvas"></canvas>
+  <canvas id="frameCanvas"></canvas>
+</div>
+
+<div id="cursor"></div>
+<div id="status">initializing…</div>
+<div id="breathRing"></div>
+<div id="countdown"></div>
+
+<!-- Left Brush & Tool Dock -->
+<div id="brushDock">
+  <button class="brush-tool-btn active" data-tool="finger" id="toolFinger" title="Finger Wipe [1]"></button>
+  <button class="brush-tool-btn" data-tool="scraper" id="toolScraper" title="Frost Scraper [2]"></button>
+  <button class="brush-tool-btn" data-tool="heart" id="toolHeart" title="Heart Stamp [3]"></button>
+  <button class="brush-tool-btn" data-tool="star" id="toolStar" title="Star Stamp [4]"></button>
+  <button class="brush-tool-btn" data-tool="glow" id="toolGlow" title="Glow Light Trail [5]"></button>
+</div>
+
+<!-- Action Controls Overlay -->
+<div id="btnGroup">
+  <button id="addFogBtn"></button>
+  <button id="rainFilterBtn"></button>
+  <button id="undoBtn"></button>
+  <button id="clearBtn"></button>
+</div>
+
+<!-- Shutter Controller -->
+<div id="shutterDock">
+  <button class="timer-pill active" data-time="0">Instant</button>
+  <button id="shutterBtn" title="Take Snapshot [C]"></button>
+  <button class="timer-pill" data-time="3">3s</button>
+  <button class="timer-pill" data-time="5">5s</button>
+</div>
+
+<div id="photoStrip"></div>
+<div id="flash"></div>
+
+<!-- Scripts -->
+<script src="js/shared.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+
+<script>
+// Render icons for buttons
+document.getElementById('toolFinger').innerHTML = Icon('brush');
+document.getElementById('toolScraper').innerHTML = Icon('box');
+document.getElementById('toolHeart').innerHTML = Icon('heart');
+document.getElementById('toolStar').innerHTML = Icon('star');
+document.getElementById('toolGlow').innerHTML = Icon('sparkles');
+
+document.getElementById('addFogBtn').innerHTML = Icon('cloud') + ' Steam (Space)';
+document.getElementById('rainFilterBtn').innerHTML = Icon('rain') + ' Rain Window';
+document.getElementById('undoBtn').innerHTML = Icon('undo') + ' Undo';
+document.getElementById('clearBtn').innerHTML = Icon('close') + ' Clear';
+document.getElementById('shutterBtn').innerHTML = Icon('camera', 'icon-lg');
+
+const container    = document.getElementById('container');
+const video        = document.getElementById('video');
+const cameraCanvas = document.getElementById('cameraCanvas');
+const maskCanvas   = document.getElementById('maskCanvas');
+const blurCanvas   = document.getElementById('blurCanvas');
+const rainCanvas   = document.getElementById('rainCanvas');
+const frameCanvas  = document.getElementById('frameCanvas');
+
+const camCtx       = cameraCanvas.getContext('2d');
+const maskCtx      = maskCanvas.getContext('2d');
+const blurCtx      = blurCanvas.getContext('2d');
+const rainCtx      = rainCanvas.getContext('2d');
+const frameCtx     = frameCanvas.getContext('2d');
+
+const cursor       = document.getElementById('cursor');
+const statusEl     = document.getElementById('status');
+const breathRing   = document.getElementById('breathRing');
+const flashEl      = document.getElementById('flash');
+const countdownEl  = document.getElementById('countdown');
+const photoStrip   = document.getElementById('photoStrip');
+
+const offscreen = document.createElement('canvas');
+const offCtx    = offscreen.getContext('2d');
+
+let W = 0, H = 0, fogReady = false;
+let currentTool = 'finger';
+let selectedTimer = 0;
+let isRainFilterActive = false;
+let condensationDrops = [];
+
+// Settings from LocalStorage
+const micSens = parseFloat(localStorage.getItem('breath_mic_sens') || '0.014');
+
+// ── Resize ────────────────────────────────────────────────────────────
+function resize() {
+  W = window.innerWidth; H = window.innerHeight;
+  [cameraCanvas, maskCanvas, blurCanvas, rainCanvas, frameCanvas].forEach(c => { c.width = W; c.height = H; });
+  offscreen.width = W; offscreen.height = H;
+}
+window.addEventListener('resize', resize);
+
+// ── Render Loop ───────────────────────────────────────────────────────
+function render() {
+  requestAnimationFrame(render);
+  if (video.readyState < 2) return;
+
+  // 1. Draw raw mirrored camera
+  camCtx.save(); camCtx.translate(W, 0); camCtx.scale(-1, 1);
+  camCtx.drawImage(video, 0, 0, W, H); camCtx.restore();
+
+  // 2. Prepare blurred & frosted version
+  offCtx.save();
+  offCtx.filter = 'blur(16px) brightness(1.06)';
+  offCtx.translate(W, 0); offCtx.scale(-1, 1);
+  offCtx.drawImage(video, 0, 0, W, H); offCtx.restore();
+  offCtx.fillStyle = 'rgba(215, 230, 242, 0.42)';
+  offCtx.fillRect(0, 0, W, H);
+
+  // 3. Composite mask on blur canvas
+  blurCtx.clearRect(0, 0, W, H);
+  blurCtx.drawImage(offscreen, 0, 0);
+  blurCtx.globalCompositeOperation = 'destination-in';
+  blurCtx.drawImage(maskCanvas, 0, 0);
+  blurCtx.globalCompositeOperation = 'source-over';
+
+  // 4. Update Condensation physics
+  updateCondensationDrops();
+
+  // 5. Update Rain overlay if enabled
+  if (isRainFilterActive) {
+    updateRainParticles();
+  }
+}
+
+// ── Fog / Steam Accumulator ───────────────────────────────────────────
+let breathCooldown = 0;
+function addFog(volume) {
+  if (breathCooldown > 0) { breathCooldown--; return; }
+  fogReady = true;
+  for (let i = 0; i < 5 + Math.floor(Math.random()*4); i++) {
+    const cx = W*0.5 + (Math.random()-0.5)*W*0.65;
+    const cy = H*0.5 + (Math.random()-0.5)*H*0.45;
+    const r  = 130 + Math.random()*240 + volume*650;
+    const a  = Math.min(1, 0.48 + volume*4);
+    const g  = maskCtx.createRadialGradient(cx,cy,0,cx,cy,r);
+    g.addColorStop(0, `rgba(255,255,255,${a})`);
+    g.addColorStop(0.5, `rgba(255,255,255,${a*0.65})`);
+    g.addColorStop(1, `rgba(255,255,255,0)`);
+    maskCtx.save();
+    maskCtx.globalCompositeOperation = 'source-over';
+    maskCtx.fillStyle = g;
+    maskCtx.beginPath(); maskCtx.arc(cx,cy,r,0,Math.PI*2); maskCtx.fill();
+    maskCtx.restore();
+
+    // Spawn subtle condensation water droplet when very foggy
+    if (Math.random() < 0.25) {
+      condensationDrops.push({
+        x: cx + (Math.random() - 0.5) * 60,
+        y: cy + (Math.random() - 0.5) * 40,
+        radius: 2 + Math.random() * 2.5,
+        speedY: 0.4 + Math.random() * 0.8,
+        length: 20 + Math.random() * 60,
+        currentLen: 0
+      });
+    }
+  }
+  breathCooldown = 3;
+  if (!countingDown) statusEl.innerHTML = Icon('wind') + ' Pinch or Drag to wipe steam';
+}
+
+// Condensation Water Droplets Trickling Down Physics
+function updateCondensationDrops() {
+  if (condensationDrops.length === 0) return;
+  maskCtx.save();
+  maskCtx.globalCompositeOperation = 'destination-out';
+  maskCtx.strokeStyle = 'rgba(0,0,0,0.85)';
+  maskCtx.lineCap = 'round';
+
+  for (let i = condensationDrops.length - 1; i >= 0; i--) {
+    const d = condensationDrops[i];
+    d.y += d.speedY;
+    d.currentLen += d.speedY;
+    maskCtx.lineWidth = d.radius * 2;
+    maskCtx.beginPath();
+    maskCtx.moveTo(d.x, d.y - d.speedY * 2);
+    maskCtx.lineTo(d.x, d.y);
+    maskCtx.stroke();
+
+    if (d.currentLen > d.length || d.y > H) {
+      condensationDrops.splice(i, 1);
+    }
+  }
+  maskCtx.restore();
+}
+
+// Manual Steam Trigger
+document.getElementById('addFogBtn').addEventListener('click', () => {
+  addFog(0.45);
+  showToast(Icon('cloud') + ' Added steam to mirror');
+});
+
+// ── Drawing / Wiping Tools & Stencils ─────────────────────────────────
+let smoothX = null, smoothY = null;
+const SMOOTH = 0.45;
+let trail = [];
+
+function applyToolAt(rawX, rawY) {
+  if (smoothX === null) { smoothX = rawX; smoothY = rawY; }
+  const dist = Math.hypot(rawX - smoothX, rawY - smoothY);
+  smoothX += SMOOTH * (rawX - smoothX);
+  smoothY += SMOOTH * (rawY - smoothY);
+  const x = smoothX, y = smoothY;
+
+  // Trigger ASMR Glass Wipe Squeak Audio!
+  ambientSynth.playGlassWipeSound(Math.min(3, dist * 0.1));
+
+  if (currentTool === 'finger') {
+    trail.push({x, y}); if (trail.length > 6) trail.shift();
+    if (trail.length < 2) return;
+    maskCtx.save();
+    maskCtx.globalCompositeOperation = 'destination-out';
+    maskCtx.strokeStyle = 'rgba(0,0,0,1)';
+    maskCtx.lineWidth = 44; maskCtx.lineCap = 'round'; maskCtx.lineJoin = 'round';
+    maskCtx.beginPath();
+    maskCtx.moveTo((trail[0].x+trail[1].x)/2, (trail[0].y+trail[1].y)/2);
+    for (let i = 1; i < trail.length-1; i++) {
+      maskCtx.quadraticCurveTo(trail[i].x, trail[i].y, (trail[i].x+trail[i+1].x)/2, (trail[i].y+trail[i+1].y)/2);
+    }
+    maskCtx.stroke(); maskCtx.restore();
+  } else if (currentTool === 'scraper') {
+    maskCtx.save();
+    maskCtx.globalCompositeOperation = 'destination-out';
+    maskCtx.strokeStyle = 'rgba(0,0,0,1)';
+    maskCtx.lineWidth = 14; maskCtx.lineCap = 'square';
+    maskCtx.beginPath();
+    maskCtx.moveTo(smoothX - 10, smoothY - 5);
+    maskCtx.lineTo(smoothX + 10, smoothY + 5);
+    maskCtx.stroke(); maskCtx.restore();
+  } else if (currentTool === 'heart') {
+    drawHeartStamp(x, y, 22);
+  } else if (currentTool === 'star') {
+    drawStarStamp(x, y, 20);
+  } else if (currentTool === 'glow') {
+    // Erase mask + draw fairy glow on frameCanvas
+    maskCtx.save();
+    maskCtx.globalCompositeOperation = 'destination-out';
+    maskCtx.fillStyle = 'rgba(0,0,0,1)';
+    maskCtx.beginPath(); maskCtx.arc(x, y, 22, 0, Math.PI*2); maskCtx.fill();
+    maskCtx.restore();
+
+    frameCtx.save();
+    frameCtx.fillStyle = 'rgba(147, 197, 253, 0.4)';
+    frameCtx.shadowColor = '#93c5fd'; frameCtx.shadowBlur = 18;
+    frameCtx.beginPath(); frameCtx.arc(x, y, 7, 0, Math.PI*2); frameCtx.fill();
+    frameCtx.restore();
+  }
+}
+
+function drawHeartStamp(cx, cy, size) {
+  maskCtx.save();
+  maskCtx.globalCompositeOperation = 'destination-out';
+  maskCtx.fillStyle = 'rgba(0,0,0,1)';
+  maskCtx.beginPath();
+  const d = size;
+  maskCtx.moveTo(cx, cy + d * 0.7);
+  maskCtx.bezierCurveTo(cx - d, cy - d * 0.4, cx - d * 0.8, cy - d * 1.1, cx, cy - d * 0.4);
+  maskCtx.bezierCurveTo(cx + d * 0.8, cy - d * 1.1, cx + d, cy - d * 0.4, cx, cy + d * 0.7);
+  maskCtx.fill();
+  maskCtx.restore();
+}
+
+function drawStarStamp(cx, cy, r) {
+  maskCtx.save();
+  maskCtx.globalCompositeOperation = 'destination-out';
+  maskCtx.fillStyle = 'rgba(0,0,0,1)';
+  maskCtx.beginPath();
+  for (let i = 0; i < 5; i++) {
+    maskCtx.lineTo(Math.cos((18 + i * 72) * Math.PI / 180) * r + cx,
+                   -Math.sin((18 + i * 72) * Math.PI / 180) * r + cy);
+    maskCtx.lineTo(Math.cos((54 + i * 72) * Math.PI / 180) * (r/2) + cx,
+                   -Math.sin((54 + i * 72) * Math.PI / 180) * (r/2) + cy);
+  }
+  maskCtx.closePath(); maskCtx.fill();
+  maskCtx.restore();
+}
+
+function resetDraw() {
+  smoothX = null; smoothY = null;
+  trail = [];
+}
+
+// Tool Selection
+document.querySelectorAll('.brush-tool-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.brush-tool-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    currentTool = btn.dataset.tool;
+    showToast(Icon('brush') + ` Tool: ${btn.title}`);
+  });
+});
+
+// ── Touch & Mouse Fallback Support ────────────────────────────────────
+let isMouseDown = false;
+
+window.addEventListener('mousedown', e => {
+  if (e.target.closest('#btnGroup') || e.target.closest('#brushDock') || e.target.closest('#shutterDock') || e.target.closest('.navbar')) return;
+  isMouseDown = true;
+  saveSnapshot();
+  cursor.style.opacity = '1';
+  cursor.classList.add('drawing');
+  cursor.style.left = e.clientX + 'px'; cursor.style.top = e.clientY + 'px';
+  applyToolAt(e.clientX, e.clientY);
+});
+
+window.addEventListener('mousemove', e => {
+  if (!isMouseDown) {
+    cursor.style.left = e.clientX + 'px'; cursor.style.top = e.clientY + 'px';
+    cursor.style.opacity = '0.5';
+    return;
+  }
+  cursor.style.left = e.clientX + 'px'; cursor.style.top = e.clientY + 'px';
+  applyToolAt(e.clientX, e.clientY);
+});
+
+window.addEventListener('mouseup', () => {
+  isMouseDown = false;
+  cursor.classList.remove('drawing');
+  resetDraw();
+});
+
+// Touch Events
+window.addEventListener('touchstart', e => {
+  if (e.target.closest('#btnGroup') || e.target.closest('#brushDock') || e.target.closest('#shutterDock') || e.target.closest('.navbar')) return;
+  const t = e.touches[0];
+  saveSnapshot();
+  cursor.style.opacity = '1';
+  cursor.classList.add('drawing');
+  cursor.style.left = t.clientX + 'px'; cursor.style.top = t.clientY + 'px';
+  applyToolAt(t.clientX, t.clientY);
+}, { passive: true });
+
+window.addEventListener('touchmove', e => {
+  if (e.target.closest('#btnGroup') || e.target.closest('#brushDock') || e.target.closest('#shutterDock')) return;
+  const t = e.touches[0];
+  cursor.style.left = t.clientX + 'px'; cursor.style.top = t.clientY + 'px';
+  applyToolAt(t.clientX, t.clientY);
+}, { passive: true });
+
+window.addEventListener('touchend', () => {
+  cursor.classList.remove('drawing');
+  resetDraw();
+});
+
+// ── Atmospheric Rain Window Overlay ──────────────────────────────────
+let rainDrops = [];
+for (let i = 0; i < 45; i++) {
+  rainDrops.push({
+    x: Math.random() * window.innerWidth,
+    y: Math.random() * window.innerHeight,
+    length: 15 + Math.random() * 25,
+    speed: 6 + Math.random() * 8,
+    radius: 1 + Math.random() * 1.5
+  });
+}
+
+function updateRainParticles() {
+  rainCtx.clearRect(0, 0, W, H);
+  rainCtx.strokeStyle = 'rgba(210, 230, 245, 0.4)';
+  rainCtx.lineWidth = 1.5;
+  rainCtx.lineCap = 'round';
+
+  rainDrops.forEach(d => {
+    d.y += d.speed;
+    if (d.y > H) { d.y = -20; d.x = Math.random() * W; }
+
+    rainCtx.beginPath();
+    rainCtx.moveTo(d.x, d.y);
+    rainCtx.lineTo(d.x, d.y + d.length);
+    rainCtx.stroke();
+  });
+}
+
+document.getElementById('rainFilterBtn').addEventListener('click', () => {
+  isRainFilterActive = !isRainFilterActive;
+  rainCanvas.classList.toggle('active', isRainFilterActive);
+  document.getElementById('rainFilterBtn').style.background = isRainFilterActive ? 'rgba(56, 189, 248, 0.3)' : '';
+  showToast(Icon('rain') + (isRainFilterActive ? ' Rain filter enabled' : ' Rain filter disabled'));
+});
+
+// ── Undo & Clear ──────────────────────────────────────────────────────
+let undoStack = [];
+function saveSnapshot() {
+  undoStack.push(maskCtx.getImageData(0, 0, W, H));
+  if (undoStack.length > 25) undoStack.shift();
+}
+function undo() {
+  if (!undoStack.length) return;
+  maskCtx.putImageData(undoStack.pop(), 0, 0);
+  showToast(Icon('undo') + ' Undid last action');
+}
+document.getElementById('undoBtn').addEventListener('click', undo);
+document.getElementById('clearBtn').addEventListener('click', () => {
+  maskCtx.clearRect(0,0,W,H);
+  frameCtx.clearRect(0,0,W,H);
+  undoStack = []; fogReady = false; resetDraw(); condensationDrops = [];
+  statusEl.innerHTML = Icon('wind') + ' blow on screen or press Space to steam';
+  showToast(Icon('close') + ' Cleared mirror glass');
+});
+
+// ── Shutter & Countdown ──────────────────────────────────────────────
+let countingDown = false, countTimer = null;
+
+// Timer Pills
+document.querySelectorAll('.timer-pill').forEach(pill => {
+  pill.addEventListener('click', () => {
+    document.querySelectorAll('.timer-pill').forEach(p => p.classList.remove('active'));
+    pill.classList.add('active');
+    selectedTimer = parseInt(pill.dataset.time, 10);
+  });
+});
+
+document.getElementById('shutterBtn').addEventListener('click', () => {
+  if (countingDown) return;
+  if (selectedTimer > 0) {
+    startCountdown(selectedTimer);
+  } else {
+    doCapture();
+  }
+});
+
+function startCountdown(sec = 3) {
+  countingDown = true;
+  let count = sec;
+  countdownEl.textContent = count;
+  countdownEl.classList.add('show');
+  statusEl.innerHTML = Icon('camera') + ' get ready…';
+  ambientSynth.playChime(520, 0.4);
+
+  countTimer = setInterval(() => {
+    count--;
+    if (count > 0) {
+      countdownEl.textContent = count;
+      ambientSynth.playChime(520, 0.4);
+    } else {
+      clearInterval(countTimer);
+      countdownEl.classList.remove('show');
+      countdownEl.textContent = '';
+      countingDown = false;
+      doCapture();
+    }
+  }, 1000);
+}
+
+function doCapture() {
+  flashEl.style.transition = 'none';
+  flashEl.style.opacity = '0.95';
+  setTimeout(() => { flashEl.style.transition = 'opacity 0.35s'; flashEl.style.opacity = '0'; }, 70);
+  
+  const snap = document.createElement('canvas');
+  snap.width = W; snap.height = H;
+  const sCtx = snap.getContext('2d');
+  sCtx.drawImage(cameraCanvas, 0, 0);
+  sCtx.drawImage(blurCanvas, 0, 0);
+  if (isRainFilterActive) sCtx.drawImage(rainCanvas, 0, 0);
+  sCtx.drawImage(frameCanvas, 0, 0);
+
+  const dataUrl = snap.toDataURL('image/png');
+  
+  // Save to Global Memory Vault
+  PhotoVault.save(dataUrl, 'Captured Breath Mirror');
+  ambientSynth.playShutterSound();
+  showToast(Icon('gallery') + ' Saved snapshot to Memory Vault!');
+
+  // Display Thumbnail
+  const wrap = document.createElement('div');
+  wrap.className = 'photo-thumb';
+  const img = document.createElement('img');
+  img.src = dataUrl;
+  const btn = document.createElement('div');
+  btn.className = 'save-btn';
+  btn.innerHTML = Icon('download') + ' save';
+  btn.addEventListener('click', e => {
+    e.stopPropagation();
+    const a = document.createElement('a');
+    a.href = dataUrl; a.download = `breath-mirror-${Date.now()}.png`; a.click();
+  });
+  wrap.appendChild(img); wrap.appendChild(btn);
+  photoStrip.appendChild(wrap);
+  wrap.scrollIntoView({ behavior: 'smooth', inline: 'end' });
+
+  frameCtx.clearRect(0, 0, W, H);
+  statusEl.innerHTML = Icon('wind') + ' blow on screen or drag to wipe';
+}
+
+// ── Load Saved Photos from Storage on Launch ─────────────────────────
+function loadExistingPhotos() {
+  const existing = PhotoVault.getAll();
+  existing.slice(0, 8).reverse().forEach(p => {
+    const wrap = document.createElement('div');
+    wrap.className = 'photo-thumb';
+    const img = document.createElement('img');
+    img.src = p.url;
+    const btn = document.createElement('div');
+    btn.className = 'save-btn';
+    btn.innerHTML = Icon('download') + ' save';
+    btn.addEventListener('click', e => {
+      e.stopPropagation();
+      const a = document.createElement('a');
+      a.href = p.url; a.download = `${p.id}.png`; a.click();
+    });
+    wrap.appendChild(img); wrap.appendChild(btn);
+    photoStrip.appendChild(wrap);
+  });
+}
+loadExistingPhotos();
+
+// ── Gesture Helpers ──────────────────────────────────────────────────
+let holdStart = null;
+const HOLD_MS = 1500;
+
+function isLShape(lm) {
+  return lm[8].y < lm[6].y &&
+         Math.abs(lm[4].x - lm[2].x) > 0.04 &&
+         lm[12].y > lm[10].y &&
+         lm[16].y > lm[14].y;
+}
+
+function drawCaptureFrame(lm1, lm2, progress) {
+  frameCtx.clearRect(0, 0, W, H);
+  const x1=(1-lm1[8].x)*W, y1=lm1[8].y*H;
+  const x2=(1-lm2[8].x)*W, y2=lm2[8].y*H;
+  const left=Math.min(x1,x2), right=Math.max(x1,x2);
+  const top=Math.min(y1,y2), bottom=top+(right-left)*0.75;
+  const cLen=(right-left)*0.18;
+  frameCtx.strokeStyle = `rgba(255,255,255,${0.5+progress*0.5})`;
+  frameCtx.lineWidth = 2+progress*1.5; frameCtx.lineCap = 'square';
+  [[left,top+cLen,left,top,left+cLen,top],
+   [right-cLen,top,right,top,right,top+cLen],
+   [left,bottom-cLen,left,bottom,left+cLen,bottom],
+   [right-cLen,bottom,right,bottom,right,bottom-cLen]
+  ].forEach(([x1,y1,x2,y2,x3,y3]) => {
+    frameCtx.beginPath();
+    frameCtx.moveTo(x1,y1); frameCtx.lineTo(x2,y2); frameCtx.lineTo(x3,y3);
+    frameCtx.stroke();
+  });
+}
+
+// ── Hands Tracking (MediaPipe) ────────────────────────────────────────
+const hands = new Hands({ locateFile: f => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${f}` });
+hands.setOptions({ maxNumHands:2, modelComplexity:1, minDetectionConfidence:0.6, minTrackingConfidence:0.5 });
+
+hands.onResults(results => {
+  const all = results.multiHandLandmarks || [];
+
+  // DRAW
+  if (all.length >= 1 && !countingDown && !isMouseDown) {
+    const lm = all[0];
+    const fx = (1-lm[8].x)*W, fy = lm[8].y*H;
+    const tx = (1-lm[4].x)*W, ty = lm[4].y*H;
+    const pinching = Math.hypot(fx-tx, fy-ty) < W*0.055;
+    cursor.style.left = fx+'px'; cursor.style.top = fy+'px'; cursor.style.opacity = '1';
+    if (pinching && fogReady) {
+      holdStart = null; frameCtx.clearRect(0,0,W,H);
+      cursor.classList.add('drawing');
+      applyToolAt(fx, fy);
+      statusEl.innerHTML = Icon('wind') + ' wiping steam…';
+      return;
+    } else {
+      cursor.classList.remove('drawing');
+      resetDraw();
+    }
+  } else if (!countingDown && !isMouseDown) {
+    resetDraw();
+  }
+
+  // CAPTURE VIA 2-HAND L GESTURE
+  if (!countingDown && !isMouseDown) {
+    const bothL = all.length === 2 && isLShape(all[0]) && isLShape(all[1]);
+    if (bothL) {
+      if (!holdStart) holdStart = Date.now();
+      const elapsed = Date.now() - holdStart;
+      drawCaptureFrame(all[0], all[1], Math.min(elapsed/HOLD_MS, 1));
+      statusEl.innerHTML = Icon('camera') + ' hold frame…';
+      if (elapsed >= HOLD_MS) { holdStart = null; frameCtx.clearRect(0,0,W,H); startCountdown(3); }
+    } else {
+      if (holdStart) { holdStart = null; frameCtx.clearRect(0,0,W,H); }
+      if (!fogReady) statusEl.innerHTML = Icon('wind') + ' blow or press Space to steam';
+      else if (all.length >= 1) statusEl.innerHTML = Icon('wind') + ' pinch fingers or drag to wipe';
+    }
+  }
+});
+
+// ── Camera ────────────────────────────────────────────────────────────
+async function startCamera() {
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({
+      video: { width:{ideal:1280}, height:{ideal:720}, facingMode:'user' }, audio: false
+    });
+    video.srcObject = stream; await video.play();
+    const mpCam = new Camera(video, {
+      onFrame: async () => { await hands.send({ image: video }); },
+      width: 1280, height: 720
+    });
+    mpCam.start(); resize(); render();
+    statusEl.innerHTML = Icon('wind') + ' blow on screen or press Space to steam';
+  } catch(e) {
+    statusEl.innerHTML = Icon('camera') + ' Camera offline — mouse/touch wipe enabled';
+    render();
+  }
+}
+
+// ── Mic Breath Detector ───────────────────────────────────────────────
+async function startMic() {
+  try {
+    const ms = await navigator.mediaDevices.getUserMedia({ audio: true });
+    const ac = new AudioContext();
+    const src = ac.createMediaStreamSource(ms);
+    const hp = ac.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 800;
+    src.connect(hp);
+    const an = ac.createAnalyser(); an.fftSize = 512; hp.connect(an);
+    const buf = new Float32Array(an.frequencyBinCount);
+    let rTO = null;
+    (function tick() {
+      requestAnimationFrame(tick);
+      an.getFloatTimeDomainData(buf);
+      let s = 0; for (const v of buf) s += v*v;
+      const rms = Math.sqrt(s/buf.length);
+      if (rms > micSens) {
+        addFog(rms);
+        breathRing.classList.add('active');
+        clearTimeout(rTO); rTO = setTimeout(() => breathRing.classList.remove('active'), 300);
+      }
+    })();
+  } catch(e) {}
+}
+
+// ── Keyboard Shortcuts ────────────────────────────────────────────────
+window.addEventListener('keydown', e => {
+  if (e.code === 'Space') {
+    e.preventDefault();
+    addFog(0.4);
+  } else if (e.key === 'c' || e.key === 'C') {
+    doCapture();
+  } else if (e.key === 'z' && (e.ctrlKey || e.metaKey)) {
+    undo();
+  } else if (e.key === 'x' || e.key === 'Escape') {
+    document.getElementById('clearBtn').click();
+  } else if (['1','2','3','4','5'].includes(e.key)) {
+    const tools = ['finger', 'scraper', 'heart', 'star', 'glow'];
+    const selected = tools[parseInt(e.key)-1];
+    document.querySelector(`[data-tool="${selected}"]`)?.click();
+  }
+});
+
+startCamera(); startMic();
+</script>
+</body>
+</html>

@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Messages on Glass — Breath Mirror Journal</title>
+  <meta name="description" content="An ambient mood journal and frosted quote card studio.">
+  <link rel="stylesheet" href="css/style.css">
+  <style>
+    .journal-layout {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 2rem;
+      margin-bottom: 3rem;
+    }
+
+    .misty-textarea-wrap {
+      position: relative;
+      border-radius: 16px;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 50%, rgba(30, 41, 59, 0.6), rgba(5, 7, 10, 0.9));
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      padding: 1.5rem;
+      backdrop-filter: blur(16px);
+      box-shadow: 0 15px 45px rgba(0, 0, 0, 0.7);
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+    }
+
+    .misty-textarea {
+      width: 100%;
+      min-height: 180px;
+      background: transparent;
+      border: none;
+      outline: none;
+      color: rgba(255, 255, 255, 0.95);
+      font-family: var(--font-serif);
+      font-size: 1.15rem;
+      line-height: 1.8;
+      letter-spacing: 0.05em;
+      resize: vertical;
+      flex: 1;
+    }
+
+    .misty-textarea::placeholder {
+      color: rgba(255, 255, 255, 0.35);
+      font-style: italic;
+    }
+
+    /* Live Steamed Window Preview Canvas Card */
+    .steam-card-preview {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+
+    #quoteCanvas {
+      width: 100%;
+      max-width: 480px;
+      aspect-ratio: 1 / 1;
+      border-radius: 16px;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      box-shadow: 0 20px 50px rgba(0,0,0,0.8), 0 0 25px var(--accent-glow);
+      background: #080c14;
+    }
+
+    .mood-selector {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      margin-top: 1rem;
+      flex-wrap: wrap;
+    }
+
+    .mood-tag {
+      padding: 6px 14px;
+      border-radius: 20px;
+      font-size: 0.78rem;
+      font-family: var(--font-serif);
+      letter-spacing: 0.08em;
+      border: 1px solid var(--glass-border);
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--text-muted);
+      cursor: pointer;
+      transition: all 0.2s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .mood-tag.active {
+      background: rgba(255, 255, 255, 0.2);
+      border-color: rgba(255, 255, 255, 0.4);
+      color: #fff;
+      box-shadow: 0 0 15px var(--accent-glow);
+    }
+
+    .journal-feed {
+      display: flex;
+      flex-direction: column;
+      gap: 1.5rem;
+    }
+
+    .journal-entry-card {
+      position: relative;
+      border-left: 3px solid rgba(255, 255, 255, 0.4);
+      transition: transform 0.2s ease;
+    }
+    .journal-entry-card:hover {
+      transform: translateX(4px);
+    }
+
+    .journal-entry-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 0.8rem;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+    }
+
+    .journal-entry-text {
+      font-family: var(--font-serif);
+      font-size: 1.08rem;
+      line-height: 1.7;
+      color: rgba(255, 255, 255, 0.92);
+      white-space: pre-wrap;
+    }
+
+    @media (max-width: 900px) {
+      .journal-layout { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="page-container animate-fade-in">
+  
+  <div class="page-header">
+    <h1 class="page-title">Messages on Glass</h1>
+    <p class="page-subtitle">Trace your reflections on virtual misty mirror & export aesthetic quote cards</p>
+  </div>
+
+  <div class="journal-layout">
+    
+    <!-- Left: Journal Input Editor -->
+    <div class="misty-textarea-wrap">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.8rem;">
+        <span style="font-size: 0.85rem; color: var(--text-muted); font-family: var(--font-serif);">Daily Reflection:</span>
+        <button class="btn btn-sm" id="inspireBtn" style="padding: 4px 12px;"></button>
+      </div>
+
+      <textarea id="journalInput" class="misty-textarea" placeholder="Write your thought here as if drawing on steamed glass..."></textarea>
+      
+      <div style="margin-top: 1rem; border-top: 1px solid rgba(255,255,255,0.08); padding-top: 1rem;">
+        <div class="mood-selector">
+          <span style="font-size: 0.8rem; color: var(--text-muted); font-family: var(--font-serif);">Mood:</span>
+          <button class="mood-tag active" data-mood="Calm" id="mTag1"></button>
+          <button class="mood-tag" data-mood="Reflective" id="mTag2"></button>
+          <button class="mood-tag" data-mood="Grateful" id="mTag3"></button>
+          <button class="mood-tag" data-mood="Dreamy" id="mTag4"></button>
+        </div>
+
+        <div style="display: flex; gap: 10px; margin-top: 1.2rem; flex-wrap: wrap;">
+          <button class="btn btn-primary" id="saveJournalBtn" style="flex: 1;"></button>
+          <button class="btn" id="exportCardBtn" style="flex: 1;"></button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right: Live Steamed Glass Preview Canvas -->
+    <div class="glass-card steam-card-preview">
+      <h3 style="font-family: var(--font-serif); font-size: 1.1rem; margin-bottom: 1rem; color: var(--text-muted);">Live Steamed Window Preview</h3>
+      <canvas id="quoteCanvas" width="800" height="800"></canvas>
+    </div>
+
+  </div>
+
+  <!-- Past Reflections Timeline with Filter -->
+  <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; flex-wrap: wrap; gap: 10px;">
+    <h2 style="font-family: var(--font-serif); font-size: 1.4rem;">Past Reflections</h2>
+    <div style="display: flex; gap: 6px;" id="filterGroup">
+      <button class="btn btn-sm" data-filter="all">All</button>
+      <button class="btn btn-sm" data-filter="Calm">Calm</button>
+      <button class="btn btn-sm" data-filter="Reflective">Reflective</button>
+      <button class="btn btn-sm" data-filter="Grateful">Grateful</button>
+      <button class="btn btn-sm" data-filter="Dreamy">Dreamy</button>
+    </div>
+  </div>
+
+  <div class="journal-feed" id="journalFeed"></div>
+
+  <footer class="footer">
+    <p>Breath Mirror — Mood Journal & Quote Studio</p>
+  </footer>
+
+</div>
+
+<script src="js/shared.js"></script>
+<script>
+  // Populate Icons
+  document.getElementById('inspireBtn').innerHTML = Icon('sparkles') + ' Inspire Me';
+  document.getElementById('mTag1').innerHTML = Icon('leaf') + ' Calm';
+  document.getElementById('mTag2').innerHTML = Icon('moon') + ' Reflective';
+  document.getElementById('mTag3').innerHTML = Icon('sparkles') + ' Grateful';
+  document.getElementById('mTag4').innerHTML = Icon('cloud') + ' Dreamy';
+
+  document.getElementById('saveJournalBtn').innerHTML = Icon('journal') + ' Save Entry';
+  document.getElementById('exportCardBtn').innerHTML = Icon('download') + ' Download Card PNG';
+
+  let selectedMood = 'Calm';
+  let activeFilter = 'all';
+
+  const journalInput = document.getElementById('journalInput');
+  const journalFeed  = document.getElementById('journalFeed');
+  const saveBtn      = document.getElementById('saveJournalBtn');
+  const exportBtn    = document.getElementById('exportCardBtn');
+  const inspireBtn   = document.getElementById('inspireBtn');
+  const quoteCanvas  = document.getElementById('quoteCanvas');
+  const qCtx         = quoteCanvas.getContext('2d');
+
+  // Mindfulness Prompts Deck
+  const PROMPTS = [
+    "What is one quiet moment today that brought you peace?",
+    "What tension or expectation can you breathe out and release?",
+    "Write three small things your heart feels grateful for right now.",
+    "If this misty mirror could reveal your truest hope, what would it show?",
+    "What kind word do you need to offer yourself today?",
+    "What is a beauty you noticed today that you almost hurried past?"
+  ];
+
+  inspireBtn.addEventListener('click', () => {
+    const p = PROMPTS[Math.floor(Math.random() * PROMPTS.length)];
+    journalInput.value = p;
+    renderLiveCanvas();
+    ambientSynth.playChime(660, 0.8);
+    showToast(Icon('sparkles') + ' Prompt inspired');
+  });
+
+  // Mood selection
+  document.querySelectorAll('.mood-tag').forEach(tag => {
+    tag.addEventListener('click', () => {
+      document.querySelectorAll('.mood-tag').forEach(t => t.classList.remove('active'));
+      tag.classList.add('active');
+      selectedMood = tag.dataset.mood;
+      renderLiveCanvas();
+    });
+  });
+
+  // ── Live Canvas Rendering (Steamed Glass Simulation) ───────────────────
+  function renderLiveCanvas() {
+    const text = journalInput.value.trim() || 'Trace your thoughts on misty glass…';
+    const W = quoteCanvas.width, H = quoteCanvas.height;
+
+    // Dark moody background
+    const bgGrad = qCtx.createRadialGradient(W/2, H/2, 50, W/2, H/2, W * 0.7);
+    bgGrad.addColorStop(0, '#131b2e');
+    bgGrad.addColorStop(0.7, '#070b14');
+    bgGrad.addColorStop(1, '#020408');
+    qCtx.fillStyle = bgGrad;
+    qCtx.fillRect(0, 0, W, H);
+
+    // Frosted noise / steam texture
+    qCtx.fillStyle = 'rgba(215, 230, 245, 0.08)';
+    for (let i = 0; i < 60; i++) {
+      qCtx.beginPath();
+      qCtx.arc(Math.random()*W, Math.random()*H, 30 + Math.random()*80, 0, Math.PI*2);
+      qCtx.fill();
+    }
+
+    // Glass frosted border
+    qCtx.strokeStyle = 'rgba(255, 255, 255, 0.18)';
+    qCtx.lineWidth = 4;
+    qCtx.strokeRect(30, 30, W - 60, H - 60);
+
+    // Header badge
+    qCtx.font = '22px Georgia, Cinzel, serif';
+    qCtx.fillStyle = 'rgba(210, 225, 235, 0.7)';
+    qCtx.textAlign = 'center';
+    qCtx.fillText(`✦ BREATH MIRROR · ${selectedMood.toUpperCase()} ✦`, W/2, 90);
+
+    // Main Text (Handwritten carved steam style)
+    qCtx.font = '36px "Georgia", "Cinzel", serif';
+    qCtx.fillStyle = '#ffffff';
+    qCtx.shadowColor = 'rgba(255, 255, 255, 0.6)';
+    qCtx.shadowBlur = 15;
+
+    // Word wrap
+    const maxW = W - 140;
+    const words = text.split(' ');
+    let line = '';
+    let lines = [];
+
+    for (let n = 0; n < words.length; n++) {
+      let testLine = line + words[n] + ' ';
+      let metrics = qCtx.measureText(testLine);
+      if (metrics.width > maxW && n > 0) {
+        lines.push(line);
+        line = words[n] + ' ';
+      } else {
+        line = testLine;
+      }
+    }
+    lines.push(line);
+
+    const lineHeight = 50;
+    const startY = (H / 2) - ((lines.length - 1) * lineHeight) / 2;
+
+    lines.forEach((l, idx) => {
+      qCtx.fillText(l.trim(), W / 2, startY + (idx * lineHeight));
+    });
+
+    // Reset shadow
+    qCtx.shadowBlur = 0;
+
+    // Footer Vintage Date
+    qCtx.font = '20px "Courier New", monospace';
+    qCtx.fillStyle = '#ea580c';
+    qCtx.textAlign = 'right';
+    const dateStr = `'${String(new Date().getFullYear()).slice(2)} ${String(new Date().getMonth()+1).padStart(2,'0')} ${String(new Date().getDate()).padStart(2,'0')}`;
+    qCtx.fillText(dateStr, W - 55, H - 60);
+  }
+
+  journalInput.addEventListener('input', renderLiveCanvas);
+  renderLiveCanvas();
+
+  // Export 1-Click Frosted Quote Card PNG
+  exportBtn.addEventListener('click', () => {
+    const dataUrl = quoteCanvas.toDataURL('image/png');
+    const a = document.createElement('a');
+    a.href = dataUrl;
+    a.download = `breath-mirror-card-${Date.now()}.png`;
+    a.click();
+    ambientSynth.playChime(784, 1.2);
+    showToast(Icon('download') + ' Downloaded frosted quote card!');
+  });
+
+  // Save Entry
+  saveBtn.addEventListener('click', () => {
+    const text = journalInput.value.trim();
+    if (!text) {
+      showToast('Please write a reflection before saving');
+      return;
+    }
+
+    JournalVault.save(text, selectedMood);
+    journalInput.value = '';
+    renderLiveCanvas();
+    ambientSynth.playChime(580, 1.2);
+    showToast(Icon('journal') + ' Reflection saved to your Journal');
+    renderEntries();
+  });
+
+  // Mood filter buttons
+  document.querySelectorAll('#filterGroup button').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('#filterGroup button').forEach(b => b.classList.remove('btn-primary'));
+      btn.classList.add('btn-primary');
+      activeFilter = btn.dataset.filter;
+      renderEntries();
+    });
+  });
+
+  // Render Entries
+  function renderEntries() {
+    let entries = JournalVault.getAll();
+    if (activeFilter !== 'all') {
+      entries = entries.filter(e => e.mood === activeFilter);
+    }
+
+    if (entries.length === 0) {
+      journalFeed.innerHTML = `
+        <div class="glass-card" style="text-align: center; color: var(--text-muted); font-family: var(--font-serif); padding: 3rem;">
+          <p>No reflections matching this mood. Write your thoughts above and press Save Entry.</p>
+        </div>
+      `;
+      return;
+    }
+
+    journalFeed.innerHTML = entries.map(e => `
+      <div class="glass-card journal-entry-card">
+        <div class="journal-entry-meta">
+          <div>
+            <span style="font-weight: bold; color: #fff;">${e.mood}</span> · ${e.date}
+          </div>
+          <div style="display: flex; gap: 8px;">
+            <button class="btn btn-sm" onclick="loadIntoEditor('${escape(e.content)}', '${e.mood}')">${Icon('sparkles')} Load</button>
+            <button class="btn btn-danger btn-sm" onclick="deleteJournal('${e.id}')">${Icon('trash')} Delete</button>
+          </div>
+        </div>
+        <div class="journal-entry-text">${e.content}</div>
+      </div>
+    `).join('');
+  }
+
+  window.loadIntoEditor = function(escapedText, mood) {
+    journalInput.value = unescape(escapedText);
+    selectedMood = mood;
+    document.querySelectorAll('.mood-tag').forEach(t => {
+      t.classList.toggle('active', t.dataset.mood === mood);
+    });
+    renderLiveCanvas();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    showToast(Icon('sparkles') + ' Loaded entry to card studio');
+  };
+
+  window.deleteJournal = function(id) {
+    if (confirm('Delete this journal entry?')) {
+      JournalVault.delete(id);
+      renderEntries();
+      showToast(Icon('trash') + ' Entry deleted');
+    }
+  };
+
+  renderEntries();
+</script>
+</body>
+</html>

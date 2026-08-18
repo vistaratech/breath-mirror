@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Settings & Calibration — Breath Mirror</title>
+  <meta name="description" content="Customize themes, microphone sensitivity, and mirror studio settings.">
+  <link rel="stylesheet" href="css/style.css">
+  <style>
+    .settings-group {
+      margin-bottom: 2rem;
+    }
+
+    .settings-label {
+      font-family: var(--font-serif);
+      font-size: 1.1rem;
+      margin-bottom: 0.5rem;
+      display: block;
+    }
+
+    .settings-desc {
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      margin-bottom: 1rem;
+    }
+
+    .theme-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 1rem;
+    }
+
+    .theme-card {
+      border: 1px solid var(--glass-border);
+      border-radius: 12px;
+      padding: 1.2rem;
+      cursor: pointer;
+      text-align: center;
+      transition: all 0.2s ease;
+      background: rgba(255,255,255,0.03);
+    }
+
+    .theme-card:hover {
+      border-color: rgba(255,255,255,0.3);
+      transform: translateY(-2px);
+    }
+
+    .theme-card.active {
+      border-color: rgba(255,255,255,0.7);
+      background: rgba(255,255,255,0.12);
+      box-shadow: 0 0 20px var(--accent-glow);
+    }
+
+    .theme-preview-circle {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      margin: 0 auto 0.8rem auto;
+      border: 1px solid rgba(255,255,255,0.3);
+    }
+
+    .slider-row {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+    }
+
+    .custom-range {
+      flex: 1;
+      accent-color: #fff;
+    }
+
+    .meter-bar-wrap {
+      width: 100%;
+      height: 12px;
+      background: rgba(255,255,255,0.1);
+      border-radius: 10px;
+      overflow: hidden;
+      margin-top: 10px;
+    }
+
+    .meter-bar {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #38bdf8, #818cf8);
+      transition: width 0.05s ease;
+    }
+  </style>
+</head>
+<body>
+
+<div class="page-container animate-fade-in">
+  
+  <div class="page-header">
+    <h1 class="page-title">Settings & Calibration</h1>
+    <p class="page-subtitle">Personalize your visual themes and calibrate audio input</p>
+  </div>
+
+  <!-- Theme Customization -->
+  <div class="glass-card settings-group">
+    <label class="settings-label">Visual Theme</label>
+    <p class="settings-desc">Select an ambient mood palette for the entire application.</p>
+    
+    <div class="theme-grid">
+      <div class="theme-card active" data-theme-id="midnight">
+        <div class="theme-preview-circle" style="background: radial-gradient(circle, #111827, #000);"></div>
+        <div style="font-family: var(--font-serif); font-size: 0.9rem;">Midnight Glass</div>
+      </div>
+      <div class="theme-card" data-theme-id="frost">
+        <div class="theme-preview-circle" style="background: radial-gradient(circle, #0f172a, #020617);"></div>
+        <div style="font-family: var(--font-serif); font-size: 0.9rem;">Frost Blue</div>
+      </div>
+      <div class="theme-card" data-theme-id="dusk">
+        <div class="theme-preview-circle" style="background: radial-gradient(circle, #1c1018, #090308);"></div>
+        <div style="font-family: var(--font-serif); font-size: 0.9rem;">Golden Dusk</div>
+      </div>
+      <div class="theme-card" data-theme-id="aurora">
+        <div class="theme-preview-circle" style="background: radial-gradient(circle, #141029, #060410);"></div>
+        <div style="font-family: var(--font-serif); font-size: 0.9rem;">Aurora Violet</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Microphone Sensitivity -->
+  <div class="glass-card settings-group">
+    <label class="settings-label">Microphone Sensitivity (Breath Detector)</label>
+    <p class="settings-desc">Lower value makes steam trigger with softer blowing sound.</p>
+    
+    <div class="slider-row">
+      <span style="font-size: 0.8rem; color: var(--text-muted);">High Sensitivity</span>
+      <input type="range" id="micSensSlider" class="custom-range" min="0.005" max="0.04" step="0.001" value="0.014">
+      <span style="font-size: 0.8rem; color: var(--text-muted);">Low Sensitivity</span>
+    </div>
+
+    <div style="margin-top: 1.5rem;">
+      <div style="display: flex; justify-content: space-between; font-size: 0.85rem; color: var(--text-muted);">
+        <span>Live Audio Input Test:</span>
+        <button class="btn" id="testMicBtn" style="padding: 4px 12px; font-size: 0.75rem;">Test Microphone</button>
+      </div>
+      <div class="meter-bar-wrap">
+        <div class="meter-bar" id="micMeter"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Data Management -->
+  <div class="glass-card settings-group">
+    <label class="settings-label">Data & Privacy</label>
+    <p class="settings-desc">All photos, journal notes, and preferences are stored 100% locally on your browser.</p>
+    
+    <div style="display: flex; gap: 1rem; flex-wrap: wrap;">
+      <button class="btn btn-danger" id="resetDataBtn">Reset All Application Data</button>
+    </div>
+  </div>
+
+  <footer class="footer">
+    <p>Breath Mirror — Customization Settings</p>
+  </footer>
+
+</div>
+
+<script src="js/shared.js"></script>
+<script>
+  document.getElementById('testMicBtn').innerHTML = Icon('wind') + ' Test Microphone';
+  document.getElementById('resetDataBtn').innerHTML = Icon('trash') + ' Reset All Application Data';
+
+  // Theme selection
+  const currentTheme = localStorage.getItem('breath_theme') || 'midnight';
+  document.querySelectorAll('.theme-card').forEach(card => {
+    if (card.dataset.themeId === currentTheme) {
+      card.classList.add('active');
+    } else {
+      card.classList.remove('active');
+    }
+
+    card.addEventListener('click', () => {
+      document.querySelectorAll('.theme-card').forEach(c => c.classList.remove('active'));
+      card.classList.add('active');
+      const themeId = card.dataset.themeId;
+      localStorage.setItem('breath_theme', themeId);
+      document.documentElement.setAttribute('data-theme', themeId);
+      showToast(Icon('sparkles') + ` Applied ${card.innerText.trim()} theme`);
+    });
+  });
+
+  // Mic sensitivity
+  const slider = document.getElementById('micSensSlider');
+  slider.value = localStorage.getItem('breath_mic_sens') || '0.014';
+  slider.addEventListener('input', () => {
+    localStorage.setItem('breath_mic_sens', slider.value);
+  });
+
+  // Test Mic
+  let testAudioCtx = null, testAnalyser = null, testStream = null;
+  document.getElementById('testMicBtn').addEventListener('click', async () => {
+    try {
+      if (!testStream) {
+        testStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        testAudioCtx = new AudioContext();
+        const src = testAudioCtx.createMediaStreamSource(testStream);
+        testAnalyser = testAudioCtx.createAnalyser();
+        testAnalyser.fftSize = 256;
+        src.connect(testAnalyser);
+        
+        const buf = new Float32Array(testAnalyser.frequencyBinCount);
+        const meter = document.getElementById('micMeter');
+        
+        (function loop() {
+          requestAnimationFrame(loop);
+          testAnalyser.getFloatTimeDomainData(buf);
+          let s = 0; for (const v of buf) s += v*v;
+          const rms = Math.sqrt(s/buf.length);
+          const pct = Math.min(100, Math.max(0, (rms / 0.05) * 100));
+          meter.style.width = pct + '%';
+        })();
+        showToast(Icon('wind') + ' Microphone test active. Blow or speak now.');
+      }
+    } catch(e) {
+      showToast('Could not access microphone');
+    }
+  });
+
+  // Reset Data
+  document.getElementById('resetDataBtn').addEventListener('click', () => {
+    if (confirm('Are you sure you want to clear all photos, journals, and custom settings?')) {
+      localStorage.clear();
+      showToast(Icon('trash') + ' All local data cleared');
+      setTimeout(() => location.reload(), 1000);
+    }
+  });
+</script>
+</body>
+</html>
